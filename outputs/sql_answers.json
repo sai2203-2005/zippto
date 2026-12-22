@@ -1,0 +1,208 @@
+{
+  "queries": {
+    "Q1": "\n        SELECT COUNT(*) AS delivered_orders_all_16w\n        FROM orders_delivered;\n    ",
+    "Q2": "\n        WITH city_agg AS (\n            SELECT\n                o.city,\n                ROUND(SUM(o.gmv), 2) AS gross_gmv,\n                ROUND(SUM(o.refund_gmv), 2) AS refunded_gmv,\n                ROUND(SUM(o.gmv - o.refund_gmv), 2) AS net_gmv,\n                COUNT(*) AS orders\n            FROM orders_delivered o\n            WHERE o.is_post_launch = 1\n            GROUP BY o.city\n        )\n        SELECT\n            RANK() OVER (ORDER BY net_gmv DESC) AS rnk,\n            city, orders, gross_gmv, refunded_gmv, net_gmv\n        FROM city_agg\n        ORDER BY rnk;\n    ",
+    "Q3": "\n        SELECT\n            SUM(CASE WHEN is_night = 1 THEN 1 ELSE 0 END) AS night_orders,\n            COUNT(*) AS total_orders,\n            ROUND(100.0 * SUM(CASE WHEN is_night = 1 THEN 1 ELSE 0 END) / COUNT(*), 4) AS night_share_pct\n        FROM orders_delivered\n        WHERE is_post_launch = 1;\n    ",
+    "Q4": "\n        SELECT\n            CASE WHEN is_night = 1 THEN 'Night (00-04 IST)' ELSE 'Day (06-24 IST)' END AS segment,\n            COUNT(*) AS orders,\n            ROUND(AVG(gmv), 2) AS aov_gmv,\n            ROUND(AVG(gmv - refund_gmv), 2) AS aov_net_gmv\n        FROM orders_delivered\n        WHERE is_post_launch = 1\n        GROUP BY is_night\n        ORDER BY is_night DESC;\n    ",
+    "Q5": "\n        SELECT\n            CASE WHEN is_night = 1 THEN 'Night (00-04 IST)' ELSE 'Day (06-24 IST)' END AS segment,\n            COUNT(*) AS orders,\n            SUM(on_time) AS on_time_orders,\n            ROUND(100.0 * SUM(on_time) / COUNT(*), 2) AS on_time_pct\n        FROM orders_delivered\n        WHERE is_post_launch = 1\n        GROUP BY is_night\n        ORDER BY is_night DESC;\n    ",
+    "Q6": "\n        WITH fixed_store AS (\n            SELECT\n                COUNT(*) AS store_nights,\n                SUM(fixed_cost_inr) AS total_night_store_cost\n            FROM store_nights\n        ),\n        seg AS (\n            SELECT\n                is_night,\n                COUNT(*) AS orders,\n                SUM(0.22 * (gmv - discount) + delivery_fee) AS total_net_revenue,\n                SUM(rider_cost_per_order) AS total_rider_cost,\n                SUM(packaging_cost) AS total_packaging_cost,\n                SUM(0.22 * refund_gmv) AS refund_margin_hit,\n                SUM(refund_gmv) AS total_refund_gmv\n            FROM orders_delivered\n            WHERE is_post_launch = 1\n            GROUP BY is_night\n        )\n        SELECT\n            CASE WHEN s.is_night = 1 THEN 'Night (00-04 IST)' ELSE 'Day (06-24 IST)' END AS segment,\n            s.orders,\n            ROUND(s.total_net_revenue / s.orders, 2) AS net_rev_per_order,\n            ROUND(s.total_rider_cost / s.orders, 2) AS rider_cost_per_order,\n            ROUND(s.total_packaging_cost / s.orders, 2) AS pkg_cost_per_order,\n            ROUND(CASE WHEN s.is_night = 1 THEN f.total_night_store_cost / s.orders ELSE 0.0 END, 2) AS night_store_cost_per_order,\n            ROUND((s.total_net_revenue - s.total_rider_cost - s.total_packaging_cost\n                   - CASE WHEN s.is_night = 1 THEN f.total_night_store_cost ELSE 0.0 END) / s.orders, 2) AS cm_per_order_exact,\n            ROUND((s.total_net_revenue - s.refund_margin_hit - s.total_rider_cost - s.total_packaging_cost\n                   - CASE WHEN s.is_night = 1 THEN f.total_night_store_cost ELSE 0.0 END) / s.orders, 2) AS cm_per_order_refund_margin_adj,\n            ROUND((s.total_net_revenue - s.total_refund_gmv - s.total_rider_cost - s.total_packaging_cost\n                   - CASE WHEN s.is_night = 1 THEN f.total_night_store_cost ELSE 0.0 END) / s.orders, 2) AS cm_per_order_full_refund_adj\n        FROM seg s\n        CROSS JOIN fixed_store f\n        ORDER BY s.is_night DESC;\n    ",
+    "Q7": "\n        WITH city_fixed AS (\n            SELECT city, COUNT(*) AS store_nights, SUM(fixed_cost_inr) AS fixed_cost\n            FROM store_nights\n            GROUP BY city\n        ),\n        city_ord AS (\n            SELECT\n                city,\n                COUNT(*) AS night_orders,\n                SUM(0.22 * (gmv - discount) + delivery_fee) AS net_revenue,\n                SUM(rider_cost_per_order) AS rider_cost,\n                SUM(packaging_cost) AS pkg_cost,\n                SUM(0.22 * refund_gmv) AS ref_margin_hit,\n                SUM(refund_gmv) AS ref_gmv\n            FROM orders_delivered\n            WHERE is_post_launch = 1 AND is_night = 1\n            GROUP BY city\n        )\n        SELECT\n            o.city,\n            o.night_orders,\n            cf.store_nights,\n            ROUND((o.net_revenue - o.rider_cost - o.pkg_cost - cf.fixed_cost) / o.night_orders, 2) AS cm_per_night_order,\n            ROUND((o.net_revenue - o.ref_margin_hit - o.rider_cost - o.pkg_cost - cf.fixed_cost) / o.night_orders, 2) AS cm_refund_margin_adj,\n            ROUND((o.net_revenue - o.rider_cost - o.pkg_cost) / o.night_orders, 2) AS cm_before_store_cost\n        FROM city_ord o\n        JOIN city_fixed cf ON o.city = cf.city\n        ORDER BY cm_per_night_order ASC;\n    ",
+    "Q8": "\n        WITH cust_night AS (\n            SELECT customer_id, COUNT(*) AS n_orders\n            FROM orders_delivered\n            WHERE is_post_launch = 1 AND is_night = 1\n            GROUP BY customer_id\n        )\n        SELECT\n            COUNT(*) AS night_customers,\n            SUM(CASE WHEN n_orders >= 2 THEN 1 ELSE 0 END) AS repeat_customers,\n            ROUND(100.0 * SUM(CASE WHEN n_orders >= 2 THEN 1 ELSE 0 END) / COUNT(*), 2) AS night_repeat_rate_pct\n        FROM cust_night;\n    ",
+    "Q9": "\n        SELECT\n            CASE WHEN is_night = 1 THEN 'Night (00-04 IST)' ELSE 'Day (06-24 IST)' END AS segment,\n            COUNT(*) AS orders,\n            SUM(has_refund) AS refunded_orders,\n            ROUND(SUM(gmv), 2) AS gross_gmv,\n            ROUND(SUM(refund_gmv), 2) AS refunded_gmv,\n            ROUND(100.0 * SUM(refund_gmv) / SUM(gmv), 2) AS refund_rate_gmv_pct,\n            ROUND(100.0 * SUM(has_refund) / COUNT(*), 2) AS refund_rate_order_pct\n        FROM orders_delivered\n        WHERE is_post_launch = 1\n        GROUP BY is_night\n        ORDER BY is_night DESC;\n    ",
+    "Q10": "\n        SELECT\n            COUNT(*) AS total_raw_rows,\n            COUNT(DISTINCT order_id) AS distinct_order_ids,\n            COUNT(*) - COUNT(DISTINCT order_id) AS duplicate_rows_removed_total,\n            SUM(CASE WHEN is_test = 0 THEN 1 ELSE 0 END) - COUNT(DISTINCT CASE WHEN is_test = 0 THEN order_id END) AS duplicate_rows_non_test\n        FROM orders_raw;\n    ",
+    "Q11": "\n        SELECT\n            COUNT(*) AS total_raw_rows,\n            SUM(CASE WHEN source_system = 'legacy_pos' AND created_at LIKE '%Z' THEN 1 ELSE 0 END) AS raw_rows_in_utc,\n            ROUND(100.0 * SUM(CASE WHEN created_at LIKE '%Z' THEN 1 ELSE 0 END) / COUNT(*), 2) AS pct_utc\n        FROM orders_raw;\n    ",
+    "Q12": "\n        WITH grp_users AS (\n            SELECT experiment_group, COUNT(*) AS assigned_users\n            FROM experiment_assignment\n            GROUP BY experiment_group\n        ),\n        grp_orders AS (\n            SELECT\n                e.experiment_group,\n                COUNT(o.order_id) AS night_orders\n            FROM experiment_assignment e\n            LEFT JOIN orders_delivered o\n                ON e.customer_id = o.customer_id\n               AND o.is_post_launch = 1\n               AND o.is_night = 1\n            GROUP BY e.experiment_group\n        ),\n        rates AS (\n            SELECT\n                u.experiment_group,\n                u.assigned_users,\n                o.night_orders,\n                1.0 * o.night_orders / u.assigned_users AS orders_per_user\n            FROM grp_users u\n            JOIN grp_orders o ON u.experiment_group = o.experiment_group\n        )\n        SELECT\n            experiment_group,\n            assigned_users,\n            night_orders,\n            ROUND(orders_per_user, 4) AS night_orders_per_user,\n            ROUND(100.0 * (\n                orders_per_user / (SELECT orders_per_user FROM rates WHERE experiment_group = 'control') - 1.0\n            ), 2) AS lift_vs_control_pct\n        FROM rates\n        ORDER BY experiment_group DESC;\n    "
+  },
+  "results": {
+    "Q1": [
+      {
+        "delivered_orders_all_16w": 316981
+      }
+    ],
+    "Q2": [
+      {
+        "rnk": 1,
+        "city": "Bengaluru",
+        "orders": 58749,
+        "gross_gmv": 32768928.7,
+        "refunded_gmv": 645156.96,
+        "net_gmv": 32123771.74
+      },
+      {
+        "rnk": 2,
+        "city": "Mumbai",
+        "orders": 53326,
+        "gross_gmv": 29750190.0,
+        "refunded_gmv": 586162.51,
+        "net_gmv": 29164027.49
+      },
+      {
+        "rnk": 3,
+        "city": "Gurugram",
+        "orders": 31009,
+        "gross_gmv": 17351666.92,
+        "refunded_gmv": 334294.26,
+        "net_gmv": 17017372.66
+      },
+      {
+        "rnk": 4,
+        "city": "Hyderabad",
+        "orders": 30642,
+        "gross_gmv": 17133019.82,
+        "refunded_gmv": 317167.3,
+        "net_gmv": 16815852.52
+      }
+    ],
+    "Q3": [
+      {
+        "night_orders": 29343,
+        "total_orders": 173726,
+        "night_share_pct": 16.8904
+      }
+    ],
+    "Q4": [
+      {
+        "segment": "Night (00-04 IST)",
+        "orders": 29343,
+        "aov_gmv": 475.08,
+        "aov_net_gmv": 462.16
+      },
+      {
+        "segment": "Day (06-24 IST)",
+        "orders": 144383,
+        "aov_gmv": 575.3,
+        "aov_net_gmv": 564.89
+      }
+    ],
+    "Q5": [
+      {
+        "segment": "Night (00-04 IST)",
+        "orders": 29343,
+        "on_time_orders": 23566,
+        "on_time_pct": 80.31
+      },
+      {
+        "segment": "Day (06-24 IST)",
+        "orders": 144383,
+        "on_time_orders": 96136,
+        "on_time_pct": 66.58
+      }
+    ],
+    "Q6": [
+      {
+        "segment": "Night (00-04 IST)",
+        "orders": 29343,
+        "net_rev_per_order": 113.71,
+        "rider_cost_per_order": 58.0,
+        "pkg_cost_per_order": 7.0,
+        "night_store_cost_per_order": 70.23,
+        "cm_per_order_exact": -21.52,
+        "cm_per_order_refund_margin_adj": -24.36,
+        "cm_per_order_full_refund_adj": -34.44
+      },
+      {
+        "segment": "Day (06-24 IST)",
+        "orders": 144383,
+        "net_rev_per_order": 138.99,
+        "rider_cost_per_order": 34.81,
+        "pkg_cost_per_order": 7.0,
+        "night_store_cost_per_order": 0.0,
+        "cm_per_order_exact": 97.17,
+        "cm_per_order_refund_margin_adj": 94.88,
+        "cm_per_order_full_refund_adj": 86.76
+      }
+    ],
+    "Q7": [
+      {
+        "city": "Hyderabad",
+        "night_orders": 5061,
+        "store_nights": 224,
+        "cm_per_night_order": -52.14,
+        "cm_refund_margin_adj": -54.67,
+        "cm_before_store_cost": 49.65
+      },
+      {
+        "city": "Gurugram",
+        "night_orders": 5239,
+        "store_nights": 224,
+        "cm_per_night_order": -50.65,
+        "cm_refund_margin_adj": -53.49,
+        "cm_before_store_cost": 47.68
+      },
+      {
+        "city": "Mumbai",
+        "night_orders": 8973,
+        "store_nights": 224,
+        "cm_per_night_order": -9.41,
+        "cm_refund_margin_adj": -12.34,
+        "cm_before_store_cost": 48.01
+      },
+      {
+        "city": "Bengaluru",
+        "night_orders": 10070,
+        "store_nights": 224,
+        "cm_per_night_order": -1.77,
+        "cm_refund_margin_adj": -4.69,
+        "cm_before_store_cost": 49.39
+      }
+    ],
+    "Q8": [
+      {
+        "night_customers": 8968,
+        "repeat_customers": 7687,
+        "night_repeat_rate_pct": 85.72
+      }
+    ],
+    "Q9": [
+      {
+        "segment": "Night (00-04 IST)",
+        "orders": 29343,
+        "refunded_orders": 1357,
+        "gross_gmv": 13940154.26,
+        "refunded_gmv": 378998.28,
+        "refund_rate_gmv_pct": 2.72,
+        "refund_rate_order_pct": 4.62
+      },
+      {
+        "segment": "Day (06-24 IST)",
+        "orders": 144383,
+        "refunded_orders": 4320,
+        "gross_gmv": 83063651.18,
+        "refunded_gmv": 1503782.75,
+        "refund_rate_gmv_pct": 1.81,
+        "refund_rate_order_pct": 2.99
+      }
+    ],
+    "Q10": [
+      {
+        "total_raw_rows": 340249,
+        "distinct_order_ids": 336547,
+        "duplicate_rows_removed_total": 3702,
+        "duplicate_rows_non_test": 3685
+      }
+    ],
+    "Q11": [
+      {
+        "total_raw_rows": 340249,
+        "raw_rows_in_utc": 102224,
+        "pct_utc": 30.04
+      }
+    ],
+    "Q12": [
+      {
+        "experiment_group": "free_delivery",
+        "assigned_users": 21098,
+        "night_orders": 15754,
+        "night_orders_per_user": 0.7467,
+        "lift_vs_control_pct": 14.85
+      },
+      {
+        "experiment_group": "control",
+        "assigned_users": 20902,
+        "night_orders": 13589,
+        "night_orders_per_user": 0.6501,
+        "lift_vs_control_pct": 0.0
+      }
+    ]
+  }
+}

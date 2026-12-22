@@ -1,0 +1,5 @@
+city,ctrl_orders_scaled_8w,orders_per_sn_4stores,var_cm_at_25_fee,be_orders_per_sn,cm_8w_4stores,cm_per_ord_4stores,cm_8w_2stores_0loss,cm_8w_2stores_10loss
+Bengaluru,9506.0,42.4,61.83,37.2,72585.0,7.64,330185.0,271406.0
+Mumbai,8172.0,36.5,61.93,37.1,-9080.0,-1.11,248520.0,197908.0
+Gurugram,4792.0,21.4,61.08,37.7,-222490.0,-46.43,35110.0,5839.0
+Hyderabad,4835.0,21.6,63.28,36.3,-209280.0,-43.29,48320.0,17728.0

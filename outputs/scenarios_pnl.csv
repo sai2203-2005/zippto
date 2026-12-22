@@ -1,0 +1,7 @@
+scenario,stores,cm_8w,annualized_cm
+"A. Status Quo (16 stores, 50% free delivery)",16,-631513.0,-4104837.0
+"B. End Free Delivery (16 stores, ₹25 fee)",16,-368265.0,-2393722.0
+"C. ₹25 Fee + Consolidate GUR/HYD 4→2 (12 stores, 0% drop)",12,146935.0,955078.0
+"C'. ₹25 Fee + Consolidate GUR/HYD 4→2 (12 stores, -10% drop)",12,87072.0,565968.0
+D. ₹25 Fee + Bengaluru & Mumbai Only (8 stores),8,63505.0,412782.0
+E. Shut Down Night Delivery Entirely,0,0.0,0.0

@@ -1,0 +1,9 @@
+# Large raw / generated files (>100MB GitHub limit or reproducible from scripts)
+zippto_night_owl_v1.1.zip
+data_raw/orders.csv
+data_clean/orders_delivered_clean.csv
+data_clean/zippto.db
+__pycache__/
+*.pyc
+.DS_Store
+.streamlit/secrets.toml
