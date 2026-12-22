@@ -363,8 +363,7 @@ function renderOverview() {
     return o ? +(v/o).toFixed(1) : null;
   }));
   Plotly.newPlot('chHeat', [{
-    z: hmZ, x: bList.map(b => b.replace(' (','
-(')), y: cList, type: 'heatmap',
+    z: hmZ, x: bList.map(b => b.replace(' (','<br>(')), y: cList, type: 'heatmap',
     colorscale: 'RdYlGn', zmid: 0, text: hmZ.map(row => row.map(v => v===null?'':'₹'+v)),
     texttemplate: '%{text}', textfont: { size: 11, color: '#0F172A' }, showscale: true,
     colorbar: { title: '₹/ord', thickness: 12 }

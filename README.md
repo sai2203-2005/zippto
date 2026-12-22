@@ -7,7 +7,10 @@
 ![Experiment Novelty Effect](reports/figures/04_exp_novelty.png)
 
 ## Live Deliverables
-- **Interactive Dashboard (Streamlit):** Run locally with `streamlit run app.py` (includes KPI filters, drill-down, P&L scenario simulator, 12 verified SQL Q&As, 4-week forecast, and **Bonus "Ask the Data" NL→SQL chat**). *Live Streamlit Cloud URL: add after deploying this repo.*
+- **Live Interactive Dashboard (Zero Login, Instant Load):**
+  - Public Preview URL (works now): https://htmlpreview.github.io/?https://github.com/sai2203-2005/zippto/blob/main/index.html
+  - Clean GitHub Pages URL (enable *Settings → Pages → Branch: `main` / `/ (root)`*): https://sai2203-2005.github.io/zippto/
+- **Streamlit Dashboard Source:** Run locally with `streamlit run app.py` (includes KPI filters, drill-down, P&L scenario simulator, 12 verified SQL Q&As, 4-week forecast, and **Bonus "Ask the Data" NL→SQL chat**).
 - **1-Page CFO Memo (M6):** [docs/CFO_MEMO.md](docs/CFO_MEMO.md) · [PDF](reports/Zippto_Night_Owl_CFO_Memo.pdf)
 - **Full Analytics Report (M1–M7 + Bonus):** [docs/REPORT.md](docs/REPORT.md) · [PDF](reports/Zippto_Night_Owl_Full_Report.pdf)
 - **12 Business Questions & SQL (M3):** [docs/ANSWER_TABLE.md](docs/ANSWER_TABLE.md) · [sql/zippto_12_questions.sql](sql/zippto_12_questions.sql)
